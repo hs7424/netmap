@@ -1,0 +1,21 @@
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+venv/
+.venv/
+
+# Editor files
+*.swp
+*.swo
+
+# Local runtime/state files
+netmap_state.json
+
+# Logs
+*.log
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
