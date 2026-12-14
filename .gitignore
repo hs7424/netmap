@@ -1,6 +1,9 @@
-# Python cache
+# Python cache & packaging
 __pycache__/
 *.py[cod]
+build/
+dist/
+*.egg-info/
 
 # Virtual environments
 venv/

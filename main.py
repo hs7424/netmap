@@ -82,9 +82,13 @@ def main():
         draw_map(network)
 
 
-if __name__ == "__main__":
+def cli():
     try:
         main()
     except KeyboardInterrupt:
         print("\nNetmap interrupted.")
         sys.exit(130)
+
+
+if __name__ == "__main__":
+    cli()

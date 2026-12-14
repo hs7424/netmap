@@ -1,33 +1,60 @@
 # NETMAP 2.0 (Hacknet Edition)
 
-NETMAP 2.0 upgrades the local lab topology mapper into an interactive **Hacknet-style 2D NetMap HUD** while keeping `--tree` and `--json` CLI compatibility.
+Modular Python network topology mapper and interactive **2D terminal HUD** built with zero external Python dependencies. Renders live local interfaces, neighbors, and multi-subnet lab graphs on a Unicode Braille canvas while keeping classic `--tree` and `--json` CLI output for scripting and automation.
+
+![NETMAP 2.0 Interactive 2D Braille NetMap HUD](assets/demo-hacknet.png)
 
 ## Features
 
 - **2D Spatial NetMap Graph (Unicode Braille Canvas):** Smooth sub-pixel links radiating from `LOCAL` through detected IPv4 interfaces (`[UPSTREAM]`, `[LAB]`, VPNs) to discovered hosts, gateways, and missing ghost nodes, with animated route pulses.
-- **Interactive Node Inspector & Port Probe (`p` / `N`):** Concurrent Hacknet-style TCP port probe (with service & banner grabbing) plus optional deep `nmap -sV` integration.
-- **Hacknet Bounce Path (`b`) & Node Tags (`t` / `e`):** Build visual multi-hop bounce chains and tag targets (`TARGET`, `PWNED`, `WATCH`, `SAFE`) with persistent notes in `~/.local/share/netmap/netmap_state.json`.
-- **OUI Vendor & OS Fingerprinting:** Identifies hypervisor/NIC vendors (`Oracle VirtualBox`, `QEMU/KVM`, `VMware`, `Raspberry Pi`, etc.) and TTL/port OS hints.
-- **Persistent Node Lifecycle:** Tracks `NEW`, `RETURNED`, `PRESENT`, and `MISSING` ghost nodes across scans.
+- **Interactive Node Inspector & Port Probe (`p` / `N`):** Concurrent TCP port probing with plaintext service banner grabbing, plus optional deep `nmap -sV` integration.
+- **Bounce Path (`b`) & Node Tags (`t` / `e`):** Build visual multi-hop paths and annotate hosts (`TARGET`, `PWNED`, `WATCH`, `SAFE`) with persistent notes in `~/.local/share/netmap/netmap_state.json`.
+- **OUI Vendor & OS Fingerprinting:** Identifies hypervisor/NIC vendors (`Oracle VirtualBox`, `QEMU / KVM`, `VMware`, `Raspberry Pi`, etc., plus system `nmap-mac-prefixes` when present) and TTL/port OS hints.
+- **Persistent Node Lifecycle:** Tracks `NEW`, `RETURNED`, `PRESENT`, and `MISSING` ghost nodes across runs.
 - **Dual Themes (`T`):** Toggle live between `hacknet` (cyan/blue/red) and `yorha` (beige/sand/terracotta).
-- **Hacknet Console (`:`):** Type `scan`, `probe [ip]`, `nmap`, `tag <type>`, `note <text>`, `bounce`, `clear`, `theme <hacknet|yorha>`, `quit`.
+- **Command Console (`:`):** Type `scan`, `probe [ip]`, `nmap`, `tag <type>`, `note <text>`, `bounce`, `clear`, `theme <hacknet|yorha>`, `quit`.
+
+## Requirements & Installation
+
+- **Python 3.9+** — **Python standard library only** (zero external `pip` dependencies).
+- **Linux** with standard `ip` (`iproute2`) and `ping` utilities for live discovery (`--demo` works anywhere with `curses`).
+- **Optional:** `nmap` for deep service probes (`N` key) and extended OUI vendor lookup.
+
+### Option 1 — Run directly (no install required)
+
+```bash
+git clone https://github.com/hs7424/netmap.git
+cd netmap
+python3 main.py --demo
+```
+
+### Option 2 — Install the global `netmap` command
+
+```bash
+git clone https://github.com/hs7424/netmap.git
+cd netmap
+
+# Inside a virtual environment (or use `pipx install .` on Debian/Kali):
+python3 -m pip install -e .
+netmap --demo
+```
 
 ## Usage
 
 ```bash
-# Interactive 2D Hacknet NetMap (default in a terminal)
+# Interactive 2D NetMap (default in a terminal)
 netmap
 
-# Preview with simulated multi-subnet lab topology
+# Preview with a simulated multi-subnet lab topology (safe for demos/screenshots)
 netmap --demo
 
-# Also sweep upstream/default /24 interface
+# Also sweep the upstream/default /24 interface
 netmap --sweep-all
 
-# Start directly in YoRHa palette or auto-watch every 15s
+# Start directly in YoRHa theme with 15s auto-refresh
 netmap --theme yorha --watch 15
 
-# Classic CLI tree / JSON modes (v1.0 compatible)
+# Classic CLI tree / structured JSON modes (v1.0 compatible)
 netmap --tree --probe
 netmap --json
 ```
@@ -46,5 +73,17 @@ netmap --json
 | `T` | Toggle `hacknet` / `yorha` theme |
 | `w` | Toggle 15s auto-watch |
 | `+` / `-` / `c` | Zoom in / out / reset view |
-| `:` | Open Hacknet command prompt |
+| `:` | Open command prompt |
 | `q` | Quit |
+
+## Testing
+
+The repository includes an automated unit & rendering test suite (`test_netmap.py`) covering OUI/OS detection, persistent node lifecycle, real local TCP banner probing, Unicode Braille layout, mocked `curses` TUI interaction, and CLI `--tree` / `--json` output:
+
+```bash
+python3 -m unittest test_netmap.py -v
+```
+
+## License
+
+MIT License — see [LICENSE](LICENSE).
