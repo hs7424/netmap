@@ -1,512 +1,187 @@
 # ============================================================
 # NETMAP
-# Version: 0.8
+# Version: 2.0 (Hacknet Edition)
 # File: renderer.py
-#
-# v0.8:
-# - Hostname display
-# - Latency display
-# - Observation source display
-# - KNOWN status for route-only nodes
 # ============================================================
 
-from config import (
-    VERSION,
-    RESET,
-    GREEN,
-    CYAN,
-    YELLOW,
-    RED,
-    DIM,
-    BOLD,
-)
+import json
 
+from config import BOLD, CYAN, DIM, GREEN, MAGENTA, RED, RESET, VERSION, YELLOW
 
-# ─────────────────────────────────────────────
-# STATUS
-# ─────────────────────────────────────────────
 
 def get_status_text(status):
-
+    """Return display symbol and ANSI color for node status."""
     if status == "LOCAL":
         return "● LOCAL", CYAN
-
     if status == "ONLINE":
         return "● ONLINE", GREEN
-
     if status == "KNOWN":
         return "◆ KNOWN", YELLOW
-
+    if status == "MISSING":
+        return "◌ MISSING", RED
     return "● UNKNOWN", RED
 
 
-# ─────────────────────────────────────────────
-# BOX BUILDER
-# ─────────────────────────────────────────────
+def get_history_badge(host):
+    """Format history state badge when notable."""
+    state = host.get("history_state", "PRESENT")
+    if state == "NEW":
+        return f" {CYAN}[NEW]{RESET}"
+    if state == "RETURNED":
+        return f" {YELLOW}[RETURNED]{RESET}"
+    return ""
 
-def build_box(
-    title,
-    subtitle,
-    status,
-    width=30
-):
 
-    lines = []
+def get_tag_badge(host):
+    """Format user annotation tag badge."""
+    tag = host.get("tag", "NONE")
+    if tag == "TARGET":
+        return f" {RED}[TARGET]{RESET}"
+    if tag == "PWNED":
+        return f" {GREEN}[PWNED]{RESET}"
+    if tag == "WATCH":
+        return f" {YELLOW}[WATCH]{RESET}"
+    if tag == "SAFE":
+        return f" {CYAN}[SAFE]{RESET}"
+    return ""
 
-    lines.append(
-        f"{GREEN}┌"
-        f"{'─' * width}"
-        f"┐{RESET}"
-    )
 
-    lines.append(
-        f"{GREEN}│{RESET} "
-        f"{BOLD}"
-        f"{title:<{width - 1}}"
-        f"{RESET}"
-        f"{GREEN}│{RESET}"
-    )
-
+def build_box(title, subtitle, status, width=32):
+    """Build bordered Unicode node summary box."""
+    lines = [
+        f"{GREEN}┌{'─' * width}┐{RESET}",
+        f"{GREEN}│{RESET} {BOLD}{title:<{width - 1}}{RESET}{GREEN}│{RESET}",
+    ]
     if subtitle:
+        lines.append(f"{GREEN}│{RESET} {subtitle:<{width - 1}}{GREEN}│{RESET}")
 
-        lines.append(
-            f"{GREEN}│{RESET} "
-            f"{subtitle:<{width - 1}}"
-            f"{GREEN}│{RESET}"
-        )
-
-    status_text, status_color = (
-        get_status_text(status)
-    )
-
-    padding = (
-        width
-        - 1
-        - len(status_text)
-    )
-
+    status_text, status_color = get_status_text(status)
+    padding = max(0, width - 1 - len(status_text))
     lines.append(
-        f"{GREEN}│{RESET} "
-        f"{status_color}"
-        f"{status_text}"
-        f"{RESET}"
-        f"{' ' * padding}"
-        f"{GREEN}│{RESET}"
+        f"{GREEN}│{RESET} {status_color}{status_text}{RESET}{' ' * padding}{GREEN}│{RESET}"
     )
-
-    lines.append(
-        f"{GREEN}└"
-        f"{'─' * width}"
-        f"┘{RESET}"
-    )
-
+    lines.append(f"{GREEN}└{'─' * width}┘{RESET}")
     return lines
 
 
-def print_prefixed_lines(
-    lines,
-    prefix=""
-):
-
+def print_prefixed_lines(lines, prefix=""):
     for line in lines:
-        print(
-            f"{prefix}{line}"
-        )
+        print(f"{prefix}{line}")
 
-
-# ─────────────────────────────────────────────
-# HEADER
-# ─────────────────────────────────────────────
 
 def draw_header(network):
-
-    width = 62
-
+    width = 66
     print()
+    print(f"{GREEN}{'═' * width}{RESET}")
+    print(f"{BOLD}{GREEN}{'N E T M A P  //  H A C K N E T  T O P O L O G Y':^{width}}{RESET}")
+    print(f"{DIM}{'ACTIVE TOPOLOGY TREE VIEW':^{width}}{RESET}")
+    print(f"{GREEN}{'═' * width}{RESET}\n")
+    print(f"{DIM}NETMAP VERSION:{RESET} {GREEN}{VERSION}{RESET}")
+    print(f"{DIM}DEFAULT DEV:{RESET}    {network['default_interface']}")
+    print(f"{DIM}GATEWAY:{RESET}        {network['gateway']}\n")
 
-    print(
-        f"{GREEN}"
-        f"{'═' * width}"
-        f"{RESET}"
-    )
-
-    print(
-        f"{BOLD}{GREEN}"
-        f"{'N E T M A P':^{width}}"
-        f"{RESET}"
-    )
-
-    print(
-        f"{DIM}"
-        f"{'ACTIVE TOPOLOGY VIEW':^{width}}"
-        f"{RESET}"
-    )
-
-    print(
-        f"{GREEN}"
-        f"{'═' * width}"
-        f"{RESET}"
-    )
-
-    print()
-
-    print(
-        f"{DIM}NETMAP VERSION:{RESET} "
-        f"{GREEN}{VERSION}{RESET}"
-    )
-
-    print(
-        f"{DIM}DEFAULT DEV:{RESET} "
-        f"{network['default_interface']}"
-    )
-
-    print(
-        f"{DIM}GATEWAY:{RESET} "
-        f"{network['gateway']}"
-    )
-
-    print()
-
-
-# ─────────────────────────────────────────────
-# LOCAL NODE
-# ─────────────────────────────────────────────
 
 def draw_local_node(network):
-
-    box = build_box(
-        network["hostname"],
-        "",
-        "LOCAL"
-    )
-
-    print_prefixed_lines(box)
-
+    print_prefixed_lines(build_box(network["hostname"], "LOCAL COMMAND NODE", "LOCAL"))
     print()
 
 
-# ─────────────────────────────────────────────
-# REMOTE NODE
-# ─────────────────────────────────────────────
+def draw_remote_node(host, prefix):
+    box = build_box(host["name"], host["ip"], host["status"])
+    print_prefixed_lines(box, prefix)
 
-def draw_remote_node(
-    host,
-    prefix
-):
-
-    box = build_box(
-        host["name"],
-        host["ip"],
-        host["status"]
-    )
-
-    print_prefixed_lines(
-        box,
-        prefix
-    )
-
-    detail_prefix = (
-        prefix + "    "
-    )
-
-    # HOSTNAME
-
-    if host["hostname"]:
-
-        print(
-            f"{detail_prefix}"
-            f"{DIM}├─ HOSTNAME:{RESET} "
-            f"{host['hostname']}"
-        )
-
-    # MAC
-
-    print(
-        f"{detail_prefix}"
-        f"{DIM}├─ MAC:{RESET} "
-        f"{host['mac']}"
-    )
-
-    # ALIASES
-
-    if host["aliases"]:
-
-        aliases = ", ".join(
-            host["aliases"]
-        )
-
-        print(
-            f"{detail_prefix}"
-            f"{DIM}├─ ALIAS:{RESET} "
-            f"{aliases}"
-        )
-
-    # LATENCY
-
-    if host["latency_ms"] is not None:
-
-        print(
-            f"{detail_prefix}"
-            f"{DIM}├─ LATENCY:{RESET} "
-            f"{host['latency_ms']:.3f} ms"
-        )
-
-    # OBSERVATION SOURCES
-
-    sources = " + ".join(
-        host["observed_by"]
-    )
-
-    print(
-        f"{detail_prefix}"
-        f"{DIM}├─ SEEN BY:{RESET} "
-        f"{sources}"
-    )
-
-    # STATE
-
-    print(
-        f"{detail_prefix}"
-        f"{DIM}└─ STATE:{RESET} "
-        f"{host['neighbor_state']}"
-    )
+    dp = prefix + "    "
+    if host.get("hostname"):
+        print(f"{dp}{DIM}├─ HOSTNAME:{RESET} {host['hostname']}")
+    print(f"{dp}{DIM}├─ MAC:{RESET}      {host['mac']} ({host.get('vendor', 'Unknown')})")
+    if host.get("aliases"):
+        print(f"{dp}{DIM}├─ ALIAS:{RESET}    {', '.join(host['aliases'])}")
+    if host.get("latency_ms") is not None:
+        print(f"{dp}{DIM}├─ LATENCY:{RESET}  {host['latency_ms']:.3f} ms")
+    if host.get("os_hint") and host["os_hint"] != "Unknown":
+        print(f"{dp}{DIM}├─ OS HINT:{RESET}  {host['os_hint']}")
+    if host.get("ports"):
+        port_str = ", ".join(f"{p['port']}/{p['service']}" for p in host["ports"])
+        print(f"{dp}{DIM}├─ PORTS:{RESET}    {CYAN}{port_str}{RESET}")
+    if host.get("note"):
+        print(f"{dp}{DIM}├─ NOTE:{RESET}     {host['note']}")
+    sources = " + ".join(host.get("observed_by", []))
+    print(f"{dp}{DIM}├─ SEEN BY:{RESET}  {sources}")
+    print(f"{dp}{DIM}└─ STATE:{RESET}    {host['neighbor_state']}")
 
 
-# ─────────────────────────────────────────────
-# INTERFACE BRANCH
-# ─────────────────────────────────────────────
-
-def draw_interface_branch(
-    group,
-    default_interface,
-    is_last_interface
-):
-
+def draw_interface_branch(group, default_interface, is_last_interface):
     interface = group["interface"]
     hosts = group["hosts"]
+    branch = "└──" if is_last_interface else "├──"
+    continuation = "    " if is_last_interface else "│   "
+    marker = " [UPSTREAM]" if interface["name"] == default_interface else " [LAB]"
 
-    branch = (
-        "└──"
-        if is_last_interface
-        else "├──"
-    )
-
-    continuation = (
-        "    "
-        if is_last_interface
-        else "│   "
-    )
-
-    default_marker = (
-        " [UPSTREAM]"
-        if interface["name"]
-        == default_interface
-        else " [LAB]"
-    )
-
-    print(
-        f"{GREEN}{branch}{RESET} "
-        f"{BOLD}"
-        f"{interface['name']}"
-        f"{RESET}"
-        f"{YELLOW}"
-        f"{default_marker}"
-        f"{RESET}"
-    )
-
-    print(
-        f"{continuation}"
-        f"{DIM}ADDR:{RESET} "
-        f"{interface['ip']}"
-        f"/{interface['prefix']}"
-    )
-
-    print(
-        f"{continuation}"
-        f"{DIM}NET: {RESET} "
-        f"{interface['network']}"
-    )
+    print(f"{GREEN}{branch}{RESET} {BOLD}{interface['name']}{RESET}{YELLOW}{marker}{RESET}")
+    print(f"{continuation}{DIM}ADDR:{RESET} {interface['ip']}/{interface['prefix']}")
+    print(f"{continuation}{DIM}NET:{RESET}  {interface['network']}")
 
     if not hosts:
-
-        print(
-            f"{continuation}"
-            f"{DIM}"
-            f"└── no known neighbors"
-            f"{RESET}"
-        )
-
-        print()
-
+        print(f"{continuation}{DIM}└── no known neighbors{RESET}\n")
         return
 
-    print(
-        f"{continuation}"
-        f"{GREEN}│{RESET}"
-    )
-
-    for index, host in enumerate(
-        hosts
-    ):
-
-        is_last_host = (
-            index
-            == len(hosts) - 1
-        )
-
-        host_branch = (
-            "└──"
-            if is_last_host
-            else "├──"
-        )
-
-        print(
-            f"{continuation}"
-            f"{GREEN}"
-            f"{host_branch} NODE"
-            f"{RESET}"
-        )
-
-        node_prefix = (
-            continuation + "    "
-        )
-
-        draw_remote_node(
-            host,
-            node_prefix
-        )
-
-        if not is_last_host:
-
-            print(
-                f"{continuation}"
-                f"{GREEN}│{RESET}"
-            )
-
+    print(f"{continuation}{GREEN}│{RESET}")
+    for index, host in enumerate(hosts):
+        is_last = index == len(hosts) - 1
+        host_branch = "└──" if is_last else "├──"
+        badges = get_history_badge(host) + get_tag_badge(host)
+        print(f"{continuation}{GREEN}{host_branch} NODE{RESET}{badges}")
+        draw_remote_node(host, continuation + "    ")
+        if not is_last:
+            print(f"{continuation}{GREEN}│{RESET}")
     print()
 
-
-# ─────────────────────────────────────────────
-# TOPOLOGY
-# ─────────────────────────────────────────────
 
 def draw_topology(network):
-
     draw_local_node(network)
+    print(f"{GREEN}│{RESET}")
+    groups = list(network["groups"].values())
+    for index, group in enumerate(groups):
+        draw_interface_branch(group, network["default_interface"], index == len(groups) - 1)
 
-    print(
-        f"{GREEN}│{RESET}"
-    )
 
-    groups = list(
-        network["groups"].values()
-    )
-
-    for index, group in enumerate(
-        groups
-    ):
-
-        is_last = (
-            index
-            == len(groups) - 1
+def draw_missing(network):
+    missing = network.get("missing", [])
+    if not missing:
+        return
+    print(f"{YELLOW}┌─ MISSING / OFFLINE FROM LAST RUN ({len(missing)}) ──────────────────────{RESET}")
+    for node in missing:
+        name = node.get("hostname") or node.get("ip") or node.get("id")
+        print(
+            f"{YELLOW}│{RESET} {RED}◌{RESET} {name} ({node.get('ip')}) "
+            f"[{node.get('interface')}] last seen {node.get('last_seen', '?')}"
         )
-
-        draw_interface_branch(
-            group,
-            network[
-                "default_interface"
-            ],
-            is_last
-        )
-
-
-# ─────────────────────────────────────────────
-# FOOTER
-# ─────────────────────────────────────────────
-
-def draw_footer(network):
-
-    neighbors = network[
-        "neighbors"
-    ]
-
-    online = sum(
-        1
-        for host in neighbors
-        if host["status"]
-        == "ONLINE"
-    )
-
-    known = sum(
-        1
-        for host in neighbors
-        if host["status"]
-        == "KNOWN"
-    )
-
-    unknown = sum(
-        1
-        for host in neighbors
-        if host["status"]
-        == "UNKNOWN"
-    )
-
-    discovered_count = sum(
-        len(hosts)
-        for hosts
-        in network[
-            "discovered"
-        ].values()
-    )
-
-    width = 62
-
-    print(
-        f"{DIM}"
-        f"{'─' * width}"
-        f"{RESET}"
-    )
-
-    print(
-        f" NODES: {len(neighbors)}"
-        f"   ONLINE: {online}"
-        f"   KNOWN: {known}"
-        f"   UNKNOWN: {unknown}"
-    )
-
-    print(
-        f" ACTIVE RESPONSES: "
-        f"{discovered_count}"
-    )
-
-    print(
-        f"{DIM}"
-        f"{'─' * width}"
-        f"{RESET}"
-    )
-
     print()
 
 
-# ─────────────────────────────────────────────
-# COMPLETE MAP
-# ─────────────────────────────────────────────
+def draw_footer(network):
+    neighbors = network["neighbors"]
+    online = sum(1 for h in neighbors if h["status"] == "ONLINE")
+    known = sum(1 for h in neighbors if h["status"] == "KNOWN")
+    unknown = sum(1 for h in neighbors if h["status"] == "UNKNOWN")
+    discovered_count = sum(len(hosts) for hosts in network["discovered"].values())
+
+    width = 66
+    print(f"{DIM}{'─' * width}{RESET}")
+    print(
+        f" NODES: {len(neighbors)}   ONLINE: {online}   "
+        f"KNOWN: {known}   UNKNOWN: {unknown}   MISSING: {len(network.get('missing', []))}"
+    )
+    print(f" ACTIVE RESPONSES: {discovered_count}")
+    print(f"{DIM}{'─' * width}{RESET}\n")
+
 
 def draw_map(network):
-
     draw_header(network)
-
     draw_topology(network)
-
+    draw_missing(network)
     draw_footer(network)
 
+
 def draw_json(network):
-
-    import json
-
-    print(
-        json.dumps(
-            network,
-            indent=4
-        )
-    )
+    print(json.dumps(network, indent=4))
